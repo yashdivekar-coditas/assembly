@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assembly</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --line:#dfe1e6; --ink:#172b4d; --mute:#5e6c84; --accent:#0c66e4;
+          --ok:#1f845a; --bad:#c9372c; --warn:#a54800; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; color:var(--ink); background:var(--bg); height:100vh;
+         display:grid; grid-template: "head head head" auto "side main panel" 1fr / 200px 1fr minmax(320px, 32vw); }
+  header { grid-area:head; display:flex; gap:12px; align-items:center; padding:8px 16px; background:var(--card);
+           border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  #busy { color:var(--warn); font-size:13px; }
+  nav { grid-area:side; background:var(--card); border-right:1px solid var(--line); padding:12px; overflow-y:auto; }
+  nav h2, aside h3 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); margin:4px 0 8px; }
+  nav ul { list-style:none; margin:0 0 12px; padding:0; }
+  nav li button { width:100%; text-align:left; background:none; color:var(--ink); padding:6px 8px; border-radius:4px;
+                  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  nav li button[aria-current="true"] { background:#e9f2ff; color:var(--accent); font-weight:600; }
+  main { grid-area:main; display:flex; flex-direction:column; min-width:0; min-height:0; }
+  #bar { display:flex; gap:12px; align-items:center; padding:10px 16px; flex-wrap:wrap; }
+  #bar code { background:#ebecf0; padding:2px 6px; border-radius:4px; max-width:420px; overflow:hidden;
+              text-overflow:ellipsis; white-space:nowrap; display:inline-block; vertical-align:middle; }
+  #board { flex:1; display:flex; gap:10px; padding:0 16px 16px; overflow:auto; }
+  .col { flex:0 0 220px; background:#ebecf0; border-radius:6px; padding:8px; display:flex; flex-direction:column;
+         min-height:0; }
+  .col h2 { font-size:12px; text-transform:uppercase; color:var(--mute); margin:2px 4px 8px; }
+  .col .cards { overflow-y:auto; }
+  .card { display:block; width:100%; text-align:left; background:var(--card); color:var(--ink); border:1px solid var(--line);
+          border-radius:4px; padding:8px; margin-bottom:6px; box-shadow:0 1px 1px #091e4240; }
+  .card:hover, .card:focus-visible, .card[aria-pressed="true"] { border-color:var(--accent); outline:none; }
+  .num { color:var(--mute); font-size:12px; }
+  aside { grid-area:panel; background:var(--card); border-left:1px solid var(--line); display:flex; flex-direction:column;
+          min-height:0; }
+  #scroll { flex:1; overflow-y:auto; padding:12px 14px; }
+  .msg { margin-bottom:10px; white-space:pre-wrap; word-break:break-word; }
+  .who { font-weight:600; } .t { color:var(--mute); font-size:12px; margin-left:6px; }
+  .you .who { color:var(--accent); }
+  #detail h2 { font-size:17px; margin:8px 0 4px; }
+  .chips span { display:inline-block; font-size:12px; background:#ebecf0; border-radius:3px; padding:0 6px; margin:2px 4px 2px 0; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .body { white-space:pre-wrap; word-break:break-word; background:#f7f8f9; border-radius:4px; padding:8px; font-size:13px; }
+  #feed { font:12px/1.4 ui-monospace, Menlo, monospace; background:#1d2125; color:#c7d1db; border-radius:4px; padding:8px;
+          max-height:380px; overflow-y:auto; }
+  #feed div { white-space:pre-wrap; word-break:break-word; margin-bottom:4px; }
+  #feed .factory { color:#85b8ff; } #feed .action { color:#f8e6a0; } #feed .agent { color:#baf3db; }
+  #feed .error { color:#fd9891; } #feed .output { color:#8c9bab; }
+  .pr { border:1px solid var(--line); border-radius:4px; padding:6px 8px; margin:4px 0; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  form#f { display:flex; gap:8px; padding:10px; border-top:1px solid var(--line); }
+  textarea, input[type=text], select { font:inherit; padding:6px; border:1px solid var(--line); border-radius:4px; }
+  form#f textarea { flex:1; resize:none; height:64px; }
+  button { font:inherit; padding:6px 12px; border:0; border-radius:4px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { background:#ebecf0; color:var(--ink); }
+  button:disabled { background:#c1c7d0; cursor:default; }
+  a { color:var(--accent); }
+  .empty { color:var(--mute); padding:24px; }
+  dialog { border:0; border-radius:8px; padding:20px; width:480px; box-shadow:0 8px 32px #091e4250; }
+  dialog label { display:block; margin:10px 0 4px; font-weight:600; font-size:13px; }
+  dialog input[type=text], dialog select { width:100%; }
+  fieldset { border:0; padding:0; margin:0; display:flex; gap:12px; }
+  fieldset label { font-weight:400; margin:0; }
+  .hint { color:var(--mute); font-size:12px; }
+  .sr { position:absolute; left:-9999px; }
+</style>
+</head>
+<body>
+<header><h1>Assembly</h1><span id="busy" role="status" aria-live="polite"></span></header>
+
+<nav aria-label="Projects">
+  <h2>Projects</h2>
+  <ul id="plist"></ul>
+  <button id="add" class="ghost">+ Add project</button>
+</nav>
+
+<main>
+  <div id="bar"></div>
+  <div id="board" aria-label="Board"></div>
+</main>
+
+<aside aria-label="Details">
+  <div id="scroll"><div id="detail" hidden></div><div id="chat" aria-live="polite"></div></div>
+  <form id="f">
+    <label for="p" class="sr">Prompt</label>
+    <textarea id="p" placeholder="Describe what to build in this project… (Enter to send)"></textarea>
+    <button id="send">Send</button>
+  </form>
+</aside>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="addForm" method="dialog">
+    <h2 id="dlgTitle" style="margin-top:0">Add project</h2>
+    <fieldset id="mode">
+      <legend class="sr">Source</legend>
+      <label><input type="radio" name="mode" value="existing" checked> Existing GitHub repo</label>
+      <label><input type="radio" name="mode" value="new"> New repo</label>
+      <label><input type="radio" name="mode" value="local"> Local folder</label>
+    </fieldset>
+    <div data-mode="existing">
+      <label for="repo">Repository (owner/name)</label>
+      <input type="text" id="repo" list="repos" placeholder="loading your repos…" autocomplete="off">
+      <datalist id="repos"></datalist>
+      <p class="hint">Cloned into assembly/workspace/.</p>
+    </div>
+    <div data-mode="new" hidden>
+      <label for="newName">New repository name</label>
+      <input type="text" id="newName" placeholder="my-app or my-org/my-app">
+    </div>
+    <div data-mode="local" hidden>
+      <label for="path">Local folder (a git repo with at least one commit)</label>
+      <input type="text" id="path" placeholder="~/code/my-app">
+      <label for="localName">New GitHub repository name</label>
+      <input type="text" id="localName" placeholder="my-app">
+      <p class="hint">The issue tracker lives on GitHub, so the folder is pushed to a new repo.</p>
+    </div>
+    <div data-mode="new local" hidden><label><input type="checkbox" id="private" checked> Private</label></div>
+    <label for="gate">Gate (test) command</label>
+    <input type="text" id="gate" placeholder="auto-detect (npm test, pytest, go test…)">
+    <p id="dlgErr" class="bad" role="alert"></p>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="ghost" id="cancel">Cancel</button>
+      <button id="addBtn" value="default">Add</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api = async (path, body) => {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const j = await r.json().catch(() => ({error: r.statusText}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+let projects = [], current = localStorage.getItem('project'), issue = null, colOf = {}, busy = null, chatLen = -1;
+
+async function loadProjects() {
+  try { const s = await api('/api/projects'); projects = s.projects; busy = s.busy; }
+  catch (e) { $('busy').textContent = 'server not reachable'; return; }
+  if (!projects.some(p => p.repo === current)) current = projects[0]?.repo ?? null;
+  $('busy').textContent = busy ? `⏳ ${busy}` : '';
+  $('send').disabled = !!busy || !current;
+  $('plist').innerHTML = projects.map(p => `<li><button data-repo="${esc(p.repo)}" aria-current="${p.repo === current}">${esc(p.repo)}</button></li>`).join('');
+  const p = projects.find(p => p.repo === current);
+  $('bar').innerHTML = p ? `<a href="https://github.com/${esc(p.repo)}" target="_blank" rel="noopener">${esc(p.repo)} ↗</a>
+    <span>gate <code title="${esc(p.gate_cmd)}">${esc(p.gate_cmd || 'not set')}</code></span>
+    <button class="ghost" id="editGate">Edit gate</button>
+    <a href="https://github.com/${esc(p.repo)}/issues/new" target="_blank" rel="noopener">New issue on GitHub ↗</a>` : '';
+}
+
+async function loadBoard() {
+  if (!current) { $('board').innerHTML = '<p class="empty">Add a project to start.</p>'; $('chat').innerHTML = ''; return; }
+  let s;
+  try { s = await api('/api/board?p=' + encodeURIComponent(current)); }
+  catch (e) { $('board').innerHTML = `<p class="empty bad">Could not read the board: ${esc(e.message)}</p>`; return; }
+  colOf = {};
+  $('board').innerHTML = Object.entries(s.columns).map(([name, cards]) => {
+    cards.forEach(c => colOf[c.number] = name);
+    return `<section class="col" aria-label="${esc(name)}"><h2>${esc(name)} · ${cards.length}</h2><div class="cards">` +
+      cards.map(c => `<button class="card" data-n="${c.number}" aria-pressed="${c.number === issue}">
+        <div class="num">#${c.number}</div>${esc(c.title)}</button>`).join('') + '</div></section>';
+  }).join('');
+  if (s.chat.length !== chatLen) {
+    chatLen = s.chat.length;
+    $('chat').innerHTML = s.chat.length ? s.chat.map(m => `<div class="msg ${esc(m.who)}"><span class="who">${esc(m.who)}</span>` +
+      `<span class="t">${esc(m.t)}</span><div>${esc(m.text)}</div></div>`).join('')
+      : '<p class="empty">Describe a feature below. The planner turns it into tickets on the board, then workers build them.</p>';
+    if (issue === null) $('scroll').scrollTop = $('scroll').scrollHeight;
+  }
+}
+
+function checks(rollup) {
+  const r = rollup || [], c = k => r.filter(x => (x.conclusion || x.state) === k).length;
+  const ok = c('SUCCESS'), bad = c('FAILURE') + c('ERROR'), pend = r.length - ok - bad;
+  return r.length ? `<span class="ok">✓ ${ok}</span> <span class="bad">✗ ${bad}</span> <span class="warn">… ${pend}</span>` : 'no checks';
+}
+
+async function loadIssue() {
+  if (issue === null || !current) return;
+  let d;
+  try { d = await api(`/api/issue?p=${encodeURIComponent(current)}&n=${issue}`); }
+  catch (e) { $('detail').innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
+  const col = colOf[issue], feed = $('feed'), atBottom = !feed || feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
+  $('detail').innerHTML = `<button class="ghost" id="back">← Chat</button>
+    <h2><span class="num">#${d.number}</span> ${esc(d.title)}</h2>
+    <div class="row"><a href="${esc(d.url)}" target="_blank" rel="noopener">Open on GitHub ↗</a>
+      <span>${esc(col || d.state)}</span></div>
+    <div class="chips">${d.labels.map(l => `<span>${esc(l.name)}</span>`).join('')}</div>
+    <div class="row">
+      ${col === 'Backlog' ? '<button id="ready">Send to factory</button>' : ''}
+      ${col === 'Ready' || col === 'Needs human' ? `<button id="build" ${busy ? 'disabled' : ''}>Build now</button>` : ''}
+    </div>
+    ${d.prs.map(p => `<div class="pr"><a href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.number} ↗</a>
+      ${esc(p.state)} · review ${esc(p.reviewDecision || 'none')} · checks ${checks(p.statusCheckRollup)}</div>`).join('')}
+    <h3>Live activity</h3>
+    <div id="feed" aria-live="polite">${d.activity.length ? d.activity.map(a => `<div class="${esc(a.kind)}">${esc(a.t)} ${esc(a.text)}</div>`).join('') : 'No runs yet.'}</div>
+    <h3>Ticket</h3><div class="body">${esc(d.body)}</div>
+    <h3>Comments · ${d.comments.length}</h3>
+    ${d.comments.map(c => `<div class="msg"><span class="who">${esc(c.author?.login)}</span><span class="t">${esc(c.createdAt)}</span>
+      <div class="body">${esc(c.body)}</div></div>`).join('')}`;
+  if (atBottom) $('feed').scrollTop = $('feed').scrollHeight;
+}
+
+function showIssue(n) {
+  issue = n; $('detail').hidden = n === null; $('chat').hidden = n !== null;
+  if (n === null) chatLen = -1;
+  loadBoard(); loadIssue();
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  try {
+    if (t.dataset.repo) { current = t.dataset.repo; localStorage.setItem('project', current); chatLen = -1; showIssue(null); loadProjects(); }
+    else if (t.dataset.n) showIssue(+t.dataset.n);
+    else if (t.id === 'back') showIssue(null);
+    else if (t.id === 'ready') { await api('/api/ready', {p: current, n: issue}); loadBoard(); }
+    else if (t.id === 'build') { await api('/api/build', {p: current, n: issue}); loadProjects(); }
+    else if (t.id === 'editGate') {
+      const p = projects.find(p => p.repo === current), v = prompt('Gate (test) command for ' + current, p.gate_cmd);
+      if (v !== null) { await api('/api/projects', {mode: 'update', repo: current, gate_cmd: v}); loadProjects(); }
+    }
+    else if (t.id === 'add') openDialog();
+    else if (t.id === 'cancel') $('dlg').close();
+  } catch (err) { alert(err.message); }
+});
+
+function setMode() {
+  const m = document.querySelector('input[name=mode]:checked').value;
+  document.querySelectorAll('[data-mode]').forEach(el => el.hidden = !el.dataset.mode.split(' ').includes(m));
+}
+$('mode').onchange = setMode;
+async function openDialog() {
+  $('dlgErr').textContent = ''; setMode(); $('dlg').showModal();
+  try { $('repos').innerHTML = (await api('/api/repos')).map(r => `<option value="${esc(r.nameWithOwner)}">${r.isPrivate ? 'private' : 'public'}</option>`).join('');
+        $('repo').placeholder = 'owner/name'; }
+  catch (e) { $('repo').placeholder = 'owner/name (could not list repos)'; }
+}
+$('addForm').onsubmit = async e => {
+  e.preventDefault();
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  const body = {mode, gate: $('gate').value, private: $('private').checked,
+    repo: $('repo').value, name: mode === 'new' ? $('newName').value : $('localName').value, path: $('path').value};
+  $('addBtn').disabled = true; $('dlgErr').textContent = mode === 'existing' ? 'Cloning…' : 'Creating the repo…';
+  try {
+    const p = await api('/api/projects', body);
+    current = p.repo; localStorage.setItem('project', current); $('dlg').close(); showIssue(null); loadProjects();
+  } catch (err) { $('dlgErr').textContent = err.message; }
+  $('addBtn').disabled = false;
+};
+
+$('f').onsubmit = async e => {
+  e.preventDefault();
+  const prompt = $('p').value.trim(); if (!prompt || !current) return;
+  try { await api('/api/chat', {p: current, prompt}); $('p').value = ''; showIssue(null); loadProjects(); }
+  catch (err) { alert(err.message); }
+};
+$('p').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); } };
+
+loadProjects().then(() => showIssue(null));
+setInterval(loadProjects, 3000); setInterval(loadBoard, 5000); setInterval(loadIssue, 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+.venv/
+.env
+runs/
+workspace/
+projects.json
+vendor/
+# Team skill files, copied in locally and fed to workers and the reviewer; never published.
+skills/
+__pycache__/

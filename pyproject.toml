@@ -1,0 +1,25 @@
+[project]
+name = "assembly"
+version = "0.1.0"
+description = "Software factory v2 prototype: prompt -> GitHub issues -> OpenHands workers -> gated PRs"
+requires-python = ">=3.12,<3.14"
+# Exact pins: litellm comes in through the SDK and was compromised on PyPI twice in 2026; uv.lock holds hashes.
+dependencies = [
+    "openhands-sdk==1.68.0",
+    "openhands-tools==1.68.0",
+]
+
+[project.scripts]
+assembly = "assembly.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
