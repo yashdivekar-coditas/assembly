@@ -66,11 +66,12 @@ def wire_usage(usage: dict) -> dict:
             "cost_estimated": True}  # LiteLLM list prices; a free endpoint really costs $0
 
 
-def heartbeat() -> None:
+def heartbeat() -> int | None:
     state["human_interventions"] = max(state["human_interventions"], load()["human_interventions"])
-    event = {"type": "heartbeat", **{k: v for k, v in dict(state).items() if v not in ("", None)}}
+    # Stages ride along on every heartbeat, so a lost `pipeline` event or a board reset can't get us rejected.
+    event = {"type": "heartbeat", "stages": STAGES, **{k: v for k, v in dict(state).items() if v not in ("", None)}}
     event["usage"] = wire_usage(event.get("usage") or {})
-    send(event)
+    return send(event)
 
 
 def update(**fields) -> None:
@@ -124,3 +125,20 @@ def done(message: str, links: dict) -> None:
     state["status"] = "done"
     _save()
     send({"type": "done", "message": message, "links": links})
+
+
+if __name__ == "__main__":
+    # Standalone sender: `python -m assembly.floor` heartbeats whatever the running factory last saved to
+    # runs/floor.json, so a stalled heartbeat thread inside `loop` can't make the floor show STALLED.
+    if not os.environ.get("FLOOR_URL"):
+        raise SystemExit("FLOOR_URL is not set: run it as `uv run --env-file .env python -m assembly.floor`")
+    while True:
+        state.update(load())
+        if state.get("status") == "done":
+            break
+        try:
+            code = heartbeat()
+            print(time.strftime("%H:%M:%S"), f"heartbeat HTTP {code}:", state.get("stage"), "-", state.get("now"), flush=True)
+        except Exception as e:
+            print(f"floor: heartbeat failed: {e}", flush=True)
+        time.sleep(60)

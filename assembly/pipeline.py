@@ -138,6 +138,12 @@ def build(workdir: str, ticket: str, cfg: Config, runner, note: str = "") -> Out
             activity.emit("prompt", task)
             floor.update(stage="build")
             r = runner.run_worker(workdir, task, model, cfg.max_iterations)
+            if r.status.startswith("error"):  # provider down, out of credit or crashed: next model, not a retry
+                out.attempts.append({"model": model, "status": r.status, "cost": r.cost, "gate_passed": False})
+                activity.emit("error", f"{model} failed ({r.status}); moving to the next model")
+                print(f"model {model} failed ({r.status}); moving to the next model", flush=True)
+                output = f"The worker crashed: {r.status}"
+                break
             activity.emit("factory", f"Worker stopped ({r.status}). Running gate: {cfg.gate_cmd}")
             floor.update(stage="gate")
             ok, output = gate(workdir, cfg.gate_cmd, cfg.gate_timeout)

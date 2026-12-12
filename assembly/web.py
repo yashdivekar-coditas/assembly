@@ -76,6 +76,10 @@ def plan_and_run(cfg: pipeline.Config, prompt: str) -> None:
     nums = planner.plan(cfg, prompt)
     say(cfg.repo, "factory", f"Created issues {', '.join(f'#{n}' for n in nums)}. Building the ready ones…")
     _cache.clear()
+    for _ in range(30):  # GitHub's issue list lags a few seconds behind creation; an early look finds nothing
+        if set(nums) <= {i["number"] for i in board.ready_issues(cfg.repo)}:
+            break
+        time.sleep(2)
     cli.run_ready(cfg, report=lambda text: (say(cfg.repo, "factory", text), cli.report_progress(cfg)))
     floor.update(stage="wait-issues", agents_active=0, status="working", now="Waiting for new GitHub issues")
     say(cfg.repo, "factory", "Done.")

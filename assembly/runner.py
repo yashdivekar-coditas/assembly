@@ -52,8 +52,15 @@ GROQ_SUMMARY_MODEL = "groq/openai/gpt-oss-20b"  # plain-text summaries only, and
 GROQ_HISTORY_TOKENS = 4000  # + ~2K tool schemas + 1.5K output keeps each request under the 8K/min limit
 
 
+PROVIDER_KEYS = {"openrouter/": "OPENROUTER_API_KEY", "nvidia_nim/": "NVIDIA_NIM_API_KEY", "groq/": "GROQ_API_KEY"}
+
+
 def _llm(model: str, usage_id: str) -> LLM:
-    key = os.environ.get("LLM_API_KEY")
+    """Each provider gets its own key; LLM_BASE_URL + LLM_API_KEY is the generic OpenAI-compatible endpoint
+    (`openai/<model>`), so models from several providers can share one ladder."""
+    named = next((env for prefix, env in PROVIDER_KEYS.items() if model.startswith(prefix)), None)
+    key = os.environ.get(named) if named else os.environ.get("LLM_API_KEY")
+    base_url = None if named else os.environ.get("LLM_BASE_URL") or None
     groq = model.startswith("groq/")
     extra = dict(
         # Groq rejects the prompt_cache_key param that the SDK sends by default.
@@ -66,9 +73,15 @@ def _llm(model: str, usage_id: str) -> LLM:
         usage_id=usage_id,
         model=model,
         api_key=SecretStr(key) if key else None,
-        base_url=os.environ.get("LLM_BASE_URL") or None,
+        base_url=base_url,
         **extra,
     )
+
+
+def fallbacks(model: str) -> list[str]:
+    """The model, then ASSEMBLY_FALLBACK_MODELS in order: used when a provider is down or out of credit."""
+    rest = [m.strip() for m in os.environ.get("ASSEMBLY_FALLBACK_MODELS", "").split(",") if m.strip()]
+    return [model] + [m for m in rest if m != model]
 
 
 GROQ_BAD_CALL_RETRIES = 3
@@ -94,13 +107,23 @@ def _count(model: str, llm: LLM) -> None:
 
 
 def complete(model: str, prompt: str) -> str:
-    """One-shot completion, used by the planner and the reviewer."""
-    llm = _llm(model, "oneshot")
-    try:
-        resp = llm.completion([Message(role="user", content=[TextContent(text=prompt)])])
-    finally:
-        _count(model, llm)
-    return "".join(c.text for c in resp.message.content if isinstance(c, TextContent))
+    """One-shot completion, used by the planner and the reviewer. A failing provider hands over to the next."""
+    errors = []
+    for m in fallbacks(model):
+        llm = _llm(m, "oneshot")
+        try:
+            resp = llm.completion([Message(role="user", content=[TextContent(text=prompt)])])
+            text = "".join(c.text for c in resp.message.content if isinstance(c, TextContent))
+            if text.strip():
+                return text
+            errors.append(f"{m}: empty answer")
+        except Exception as e:  # out of credit, down, timed out: try the next provider
+            errors.append(f"{m}: {e}")
+            activity.emit("error", f"{m} failed, trying the next model: {e}")
+            print(f"model {m} failed, falling back: {e}", flush=True)
+        finally:
+            _count(m, llm)
+    raise RuntimeError("every model failed:\n" + "\n".join(errors))
 
 
 @dataclass
